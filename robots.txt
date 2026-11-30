@@ -1,0 +1,5 @@
+User-agent: *
+Disallow:
+
+Sitemap: https://ge-ginza.clinic/sitemap-ja.xml
+Sitemap: https://ge-ginza.clinic/sitemap-ko.xml
