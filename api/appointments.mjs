@@ -1,4 +1,5 @@
 const scheduleUrl = 'https://extl2.github.io/line-reservation-page/available_slots.json';
+const defaultStateOrigin = 'https://ge-ginza-reservation-api.tsuzaka-kens-9295.chatgpt.site';
 const notificationUrl = 'https://formspree.io/f/mgonvroj';
 const formPage = 'https://ge-ginza.clinic/reservation';
 const permittedFields = [
@@ -27,21 +28,27 @@ async function publishedSlots() {
   return schedule;
 }
 
-function stateRequest(payload) {
-  return fetch(new URL('/claims', process.env.RESERVATION_STATE_ORIGIN), {
+function makeStateClient(request) {
+  const platformToken = process.env.VERCEL_OIDC_TOKEN ||
+    request.headers.get('x-vercel-oidc-token');
+  const privateToken = process.env.RESERVATION_STATE_TOKEN;
+  if (!platformToken && !privateToken) return null;
+  const origin = process.env.RESERVATION_STATE_ORIGIN || defaultStateOrigin;
+  return payload => fetch(new URL('/claims', origin), {
     method: payload ? 'POST' : 'GET',
     ...(payload && { body: JSON.stringify(payload) }),
     cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
-      'OAI-Sites-Authorization': 'Bearer ' + process.env.RESERVATION_STATE_TOKEN,
+      ...(platformToken && { Authorization: 'Bearer ' + platformToken }),
+      ...(privateToken && { 'OAI-Sites-Authorization': 'Bearer ' + privateToken }),
     },
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
   });
 }
 
-async function availableAppointments() {
+async function availableAppointments(stateRequest) {
   const [schedule, response] = await Promise.all([publishedSlots(), stateRequest()]);
   if (!response.ok) throw new Error('slot_state_unavailable');
   const blocked = new Set((await response.json()).map(({ day, start_time }) => day + ' ' + start_time));
@@ -58,7 +65,7 @@ async function availableAppointments() {
   return reply(available);
 }
 
-async function submitReservation(request) {
+async function submitReservation(request, stateRequest) {
   if (request.headers.get('Origin') !== new URL(formPage).origin) {
     return reply({ error: 'invalid_origin' }, 403);
   }
@@ -131,12 +138,13 @@ async function submitReservation(request) {
 
 export default {
   async fetch(request) {
-    if (!process.env.RESERVATION_STATE_ORIGIN || !process.env.RESERVATION_STATE_TOKEN) {
+    const stateRequest = makeStateClient(request);
+    if (!stateRequest) {
       return reply({ error: 'reservation_service_unconfigured' }, 503);
     }
     try {
-      if (request.method === 'GET') return await availableAppointments();
-      if (request.method === 'POST') return await submitReservation(request);
+      if (request.method === 'GET') return await availableAppointments(stateRequest);
+      if (request.method === 'POST') return await submitReservation(request, stateRequest);
       return reply({ error: 'method_not_allowed' }, 405);
     } catch {
       return reply({ error: 'reservation_service_unavailable' }, 503);
