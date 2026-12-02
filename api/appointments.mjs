@@ -30,24 +30,60 @@ async function publishedSlots() {
   return schedule;
 }
 
+const bookingIssuers = new Set([
+  'https://oidc.vercel.com',
+  'https://oidc.vercel.com/extl2s-projects',
+]);
+const issuerKeysCache = new Map();
+
+async function bookingSignerKeys(token) {
+  if (!token) return null;
+  let issuer;
+  try {
+    issuer = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).iss;
+  } catch {
+    return null;
+  }
+  if (!bookingIssuers.has(issuer)) return null;
+  const cached = issuerKeysCache.get(issuer);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const value = fetch(issuer + '/.well-known/jwks', {
+    redirect: 'error', signal: AbortSignal.timeout(3500),
+  }).then(async response => {
+    if (!response.ok) return null;
+    const { keys } = await response.json();
+    if (!Array.isArray(keys) || keys.length > 8) return null;
+    const serialized = JSON.stringify(keys);
+    return serialized.length <= 10000 ? serialized : null;
+  }).catch(() => null);
+  issuerKeysCache.set(issuer, { expiresAt: Date.now() + 60000, value });
+  return value;
+}
+
 function makeStateClient(request) {
   const platformToken = process.env.VERCEL_OIDC_TOKEN ||
     request.headers.get('x-vercel-oidc-token');
   const privateToken = process.env.RESERVATION_STATE_TOKEN;
   if (!platformToken && !privateToken) return null;
   const origin = process.env.RESERVATION_STATE_ORIGIN || defaultStateOrigin;
-  return payload => fetch(new URL('/claims', origin), {
-    method: payload ? 'POST' : 'GET',
-    ...(payload && { body: JSON.stringify(payload) }),
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(platformToken && { Authorization: 'Bearer ' + platformToken }),
-      ...(privateToken && { 'OAI-Sites-Authorization': 'Bearer ' + privateToken }),
-    },
-    redirect: 'error',
-    signal: AbortSignal.timeout(8000),
-  });
+  const signerKeys = bookingSignerKeys(platformToken);
+  return async payload => {
+    const keys = await signerKeys;
+    return fetch(new URL('/claims', origin), {
+      method: payload ? 'POST' : 'GET',
+      ...(payload && { body: JSON.stringify(payload) }),
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(platformToken && { Authorization: 'Bearer ' + platformToken }),
+        ...(keys && { 'X-Reservation-Signing-Keys': keys }),
+        ...(privateToken && { 'OAI-Sites-Authorization': 'Bearer ' + privateToken }),
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+    });
+  };
 }
 
 async function availableAppointments(stateRequest) {
