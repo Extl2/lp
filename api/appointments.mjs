@@ -2,6 +2,8 @@ const scheduleUrl = 'https://extl2.github.io/line-reservation-page/available_slo
 const defaultStateOrigin = 'https://ge-ginza-reservation-api.tsuzaka-kens-9295.chatgpt.site';
 const notificationUrl = 'https://formspree.io/f/mgonvroj';
 const formPage = 'https://ge-ginza.clinic/reservation';
+const legacyOrigin = 'https://extl2.github.io';
+const legacyNext = legacyOrigin + '/mounjaro_flow/questionnaire.html';
 const permittedFields = [
   '予約日', '予約時間', '受付番号', 'マンジャロ使用経験', 'お名前',
   'メールアドレス', '個人情報同意', 'ご質問・ご相談',
@@ -66,7 +68,9 @@ async function availableAppointments(stateRequest) {
 }
 
 async function submitReservation(request, stateRequest) {
-  if (request.headers.get('Origin') !== new URL(formPage).origin) {
+  const origin = request.headers.get('Origin');
+  const legacy = origin === legacyOrigin;
+  if (!legacy && origin !== new URL(formPage).origin) {
     return reply({ error: 'invalid_origin' }, 403);
   }
   if (!(request.headers.get('Content-Type') || '').startsWith('multipart/form-data;')) {
@@ -77,7 +81,8 @@ async function submitReservation(request, stateRequest) {
   }
   const form = await request.formData();
   const fields = new FormData();
-  for (const name of permittedFields) {
+  const fieldNames = legacy ? [...permittedFields, '電話番号'] : permittedFields;
+  for (const name of fieldNames) {
     const value = form.get(name);
     if (value === null) continue;
     if (typeof value !== 'string' || value.length > 4000) {
@@ -91,8 +96,11 @@ async function submitReservation(request, stateRequest) {
   const attempt = form.get('_reservation_attempt');
   const name = fields.get('お名前')?.trim();
   const email = fields.get('メールアドレス')?.trim();
+  const additionalFieldsValid = legacy
+    ? /^[0-9０-９+＋()（）ー―‐-]{10,20}$/.test(fields.get('電話番号') || '')
+    : Boolean(fields.get('マンジャロ使用経験')) && /^GE-[A-Z0-9-]{5,64}$/.test(fields.get('受付番号') || '');
   if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fields.get('個人情報同意') ||
-      !fields.get('マンジャロ使用経験') || !/^GE-[A-Z0-9-]{5,64}$/.test(fields.get('受付番号') || '') ||
+      !additionalFieldsValid ||
       !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(attempt || '')) {
     return reply({ error: 'invalid_form' }, 400);
   }
@@ -112,6 +120,10 @@ async function submitReservation(request, stateRequest) {
 
   // Only the clinic's existing notification service receives patient details.
   fields.set('予約日時', day + ' ' + slot);
+  if (legacy) {
+    fields.set('_subject', '【初診予約】新規予約申込');
+    fields.set('_next', legacyNext);
+  }
   let notification;
   try {
     notification = await fetch(notificationUrl, {
@@ -136,18 +148,29 @@ async function submitReservation(request, stateRequest) {
   return reply({ error: 'reservation_pending' }, 409);
 }
 
+async function dispatch(request) {
+  const stateRequest = makeStateClient(request);
+  if (!stateRequest) return reply({ error: 'reservation_service_unconfigured' }, 503);
+  try {
+    if (request.method === 'GET') return await availableAppointments(stateRequest);
+    if (request.method === 'POST') return await submitReservation(request, stateRequest);
+    return reply({ error: 'method_not_allowed' }, 405);
+  } catch {
+    return reply({ error: 'reservation_service_unavailable' }, 503);
+  }
+}
+
 export default {
   async fetch(request) {
-    const stateRequest = makeStateClient(request);
-    if (!stateRequest) {
-      return reply({ error: 'reservation_service_unconfigured' }, 503);
-    }
-    try {
-      if (request.method === 'GET') return await availableAppointments(stateRequest);
-      if (request.method === 'POST') return await submitReservation(request, stateRequest);
-      return reply({ error: 'method_not_allowed' }, 405);
-    } catch {
-      return reply({ error: 'reservation_service_unavailable' }, 503);
-    }
+    const legacy = request.headers.get('Origin') === legacyOrigin;
+    const response = legacy && request.method === 'OPTIONS'
+      ? new Response(null, { status: 204, headers: {
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Accept, Content-Type',
+      } })
+      : await dispatch(request);
+    response.headers.append('Vary', 'Origin');
+    if (legacy) response.headers.set('Access-Control-Allow-Origin', legacyOrigin);
+    return response;
   },
 };
