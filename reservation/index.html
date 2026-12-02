@@ -32,7 +32,7 @@
     <div class="campaign-box"><h3>まとめ処方キャンペーン</h3><p>1回のマンジャロ処方額が税込45,000円以上となった方に、幹細胞培養上清成分配合美容液「<a href="https://full-eternity.com" target="_blank" rel="noopener">FULL ETERNITY</a> 25mL」1本を進呈します。</p><p class="campaign-note"><br>※診察の結果、医師が適切と判断した処方が対象です。</p></div>
       <section class="price-summary" aria-labelledby="priceHeading"><h3 id="priceHeading">1ヶ月分（4本）の総額</h3><p class="price-caption">マンジャロの薬剤代・消費税・クール便送料込み</p><div class="price-list"><div class="price-option"><span>2.5mg</span><strong>8,980円</strong></div><div class="price-option"><span>5mg</span><strong>15,800円</strong></div><div class="price-option"><span>7.5mg</span><strong>22,800円</strong></div><div class="price-option"><span>10mg</span><strong>28,900円</strong></div></div><p class="price-terms"><strong>診察料0円・予約料0円・キャンセル料0円</strong><br>処方に至らない場合や、購入を見送る場合も診察料はかかりません。</p><a class="price-link" href="https://extl2.github.io/mounjaro_flow/ryoukinhyou.html" target="_blank" rel="noopener noreferrer">2本・8本以上を含む料金表を見る ↗</a><p class="price-medical">処方内容は診察のうえ医師が判断します。予約時点で購入は確定しません。</p></section>
     <p class="lead">料金をご確認のうえ、空いている日時を選び、お名前とメールアドレスをご入力ください。</p>
-    <form id="reservationForm" action="https://formspree.io/f/mgonvroj" method="post">
+    <form id="reservationForm" action="/api/appointments" method="post">
       <div class="slot-box"><label class="required slot-heading">予約日時を選ぶ</label>
 <p class="slot-hint">予約・診察・キャンセル無料。相談だけでもご予約いただけます。</p>
 <div id="loadingMessage" class="loading" role="status" aria-live="polite">空き日時を読み込み中です…</div>
@@ -57,9 +57,10 @@
 </main>
 <script>
 'use strict';
-const FORM_ENDPOINT='https://formspree.io/f/mgonvroj',GA_ID='G-VLS2HEGQ8X';
+const FORM_ENDPOINT='/api/appointments',GA_ID='G-VLS2HEGQ8X';
 const byId=id=>document.getElementById(id),form=byId('reservationForm'),submitButton=byId('reservationSubmit'),dateOptions=byId('dateOptions'),loadingMessage=byId('loadingMessage'),slotArea=byId('slotArea'),selectedSlotText=byId('selectedSlotText'),reservationDate=byId('reservationDate'),selectedTime=byId('selectedTime'),selectedDatetimeLabel=byId('selectedDatetimeLabel'),reservationId=byId('reservationId');
 let availableSlots={},formStartTracked=false,submissionInFlight=false,reservationAccepted=false;
+let reservationAttempt=null;
 const entryRoute=(()=>{try{const ref=new URL(document.referrer);return ref.origin===location.origin&&['/','/med_diet/','/ge-diet/','/online-diet/'].includes(ref.pathname)?'lp':'direct'}catch(e){return'direct'}})();
 function trackEvent(name,params={}){try{gtag('event',name,{send_to:GA_ID,transport_type:'beacon',engagement_time_msec:1,entry_route:entryRoute,...params})}catch(e){}}
 function trackStage(name,params={}){trackEvent(name,params);trackEvent(name+'_'+entryRoute,params)}
@@ -84,7 +85,7 @@ function chooseSlot(date,time,button){
 }
 byId('retrySlots').onclick=loadSlots;
 async function fetchPublishedSlots(signal){
-  const response=await fetch('https://extl2.github.io/line-reservation-page/available_slots.json?v='+Date.now(),{cache:'no-store',signal});
+  const response=await fetch(FORM_ENDPOINT,{cache:'no-store',signal});
   if(!response.ok)throw Error('slots_http');
   const data=await response.json();
   if(!data||Array.isArray(data)||typeof data!=='object')throw Error('slots_format');
@@ -110,20 +111,28 @@ async function loadSlots(){
   finally{clearTimeout(timer)}
 }
 form.addEventListener('input',()=>{if(!formStartTracked){formStartTracked=true;trackStage('reservation_form_start')}});
-form.addEventListener('submit',async event=>{event.preventDefault();if(submissionInFlight||reservationAccepted)return;clearMessage();if(!reservationDate.value||!selectedTime.value||!form.reportValidity())return;if(!reservationId.value)reservationId.value='GE-'+Date.now().toString(36).toUpperCase();const common={reservation_id:reservationId.value,reservation_date:reservationDate.value,reservation_time:selectedTime.value,tracking_version:'2026-08-25-compact'};submissionInFlight=true;trackStage('reservation_submit_attempt',common);submitButton.disabled=true;submitButton.textContent='送信中…';try{
+form.addEventListener('submit',async event=>{event.preventDefault();if(submissionInFlight||reservationAccepted)return;clearMessage();if(!reservationDate.value||!selectedTime.value||!form.reportValidity())return;const slotKey=reservationDate.value+' '+selectedTime.value;
+if(reservationAttempt?.slot!==slotKey){
+  reservationAttempt={slot:slotKey,id:crypto.randomUUID()};
+  reservationId.value='GE-'+reservationAttempt.id.replaceAll('-','').slice(0,16).toUpperCase();
+}const common={reservation_id:reservationId.value,reservation_date:reservationDate.value,reservation_time:selectedTime.value,tracking_version:'2026-08-25-compact'};submissionInFlight=true;trackStage('reservation_submit_attempt',common);submitButton.disabled=true;submitButton.textContent='送信中…';try{
 const formData=new FormData(form);
-const slots=await fetchPublishedSlots(AbortSignal.timeout(12000));
-const times=slots[common.reservation_date];
-const slotIsPublished=Array.isArray(times)&&times.some(time=>typeof time==='string'&&time.replace(/^(\d):/,'0$1:')===common.reservation_time);
-if(!slotIsPublished){
-  await loadSlots();
-  setMessage('この時間帯の受付は終了しました。別の日時をお選びください。');
+formData.set('_reservation_attempt',reservationAttempt.id);
+const response=await fetch(FORM_ENDPOINT,{method:'POST',body:formData,headers:{Accept:'application/json'}});
+if(response.status===409){
+  const result=await response.json();
+  if(result.error==='reservation_pending'){
+    setMessage('ただいま受付状況を確認しています。別の日時を予約する前に、LINEでお問い合わせください。');
+  }else{
+    await loadSlots();
+    setMessage('この時間帯の受付は終了しました。別の日時をお選びください。');
+  }
   submissionInFlight=false;
   submitButton.textContent='予約を確定する';
   submitButton.disabled=!selectedTime.value;
   return;
 }
-const response=await fetch(FORM_ENDPOINT,{method:'POST',body:formData,headers:{Accept:'application/json'}});if(!response.ok)throw Error();reservationAccepted=true;await trackReliable('reservation_submit_success',common);try{gtag('event','conversion',{send_to:'AW-18082226766/LxjPCN3a-vAcEM7Eo65D',transaction_id:reservationId.value,transport_type:'beacon'})}catch(e){}byId('reservationPanel').hidden=true;byId('visitPanel').hidden=false;byId('progress1').className='step done';byId('progress2').className='step active';byId('referenceDisplay').textContent='受付番号：'+reservationId.value;byId('visitPanel').scrollIntoView({behavior:'smooth',block:'start'})}catch(error){if(reservationAccepted)return;submissionInFlight=false;trackStage('reservation_submit_error',common);setMessage('送信に失敗しました。通信環境をご確認のうえ、もう一度お試しください。');submitButton.disabled=false;submitButton.textContent='予約を確定する'}});
+if(!response.ok)throw Error();reservationAccepted=true;await trackReliable('reservation_submit_success',common);try{gtag('event','conversion',{send_to:'AW-18082226766/LxjPCN3a-vAcEM7Eo65D',transaction_id:reservationId.value,transport_type:'beacon'})}catch(e){}byId('reservationPanel').hidden=true;byId('visitPanel').hidden=false;byId('progress1').className='step done';byId('progress2').className='step active';byId('referenceDisplay').textContent='受付番号：'+reservationId.value;byId('visitPanel').scrollIntoView({behavior:'smooth',block:'start'})}catch(error){if(reservationAccepted)return;submissionInFlight=false;trackStage('reservation_submit_error',common);setMessage('送信に失敗しました。通信環境をご確認のうえ、もう一度お試しください。');submitButton.disabled=false;submitButton.textContent='予約を確定する'}});
 loadSlots();
 </script>
 </body>
