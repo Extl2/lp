@@ -1,0 +1,145 @@
+const scheduleUrl = 'https://extl2.github.io/line-reservation-page/available_slots.json';
+const notificationUrl = 'https://formspree.io/f/mgonvroj';
+const formPage = 'https://ge-ginza.clinic/reservation';
+const permittedFields = [
+  '予約日', '予約時間', '受付番号', 'マンジャロ使用経験', 'お名前',
+  'メールアドレス', '個人情報同意', 'ご質問・ご相談',
+];
+
+function reply(payload, status = 200) {
+  return Response.json(payload, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function startOf(label) {
+  const match = label.match(/^(\d{1,2}):([0-5]\d)(?:-|$)/);
+  return match ? match[1].padStart(2, '0') + ':' + match[2] : null;
+}
+
+async function publishedSlots() {
+  const response = await fetch(scheduleUrl + '?v=' + Date.now(), {
+    cache: 'no-store', signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('slot_schedule_unavailable');
+  const schedule = await response.json();
+  if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule)) {
+    throw new Error('invalid_schedule');
+  }
+  return schedule;
+}
+
+function stateRequest(payload) {
+  return fetch(new URL('/claims', process.env.RESERVATION_STATE_ORIGIN), {
+    method: payload ? 'POST' : 'GET',
+    ...(payload && { body: JSON.stringify(payload) }),
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'OAI-Sites-Authorization': 'Bearer ' + process.env.RESERVATION_STATE_TOKEN,
+    },
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
+async function availableAppointments() {
+  const [schedule, response] = await Promise.all([publishedSlots(), stateRequest()]);
+  if (!response.ok) throw new Error('slot_state_unavailable');
+  const blocked = new Set((await response.json()).map(({ day, start_time }) => day + ' ' + start_time));
+  const available = {};
+  for (const [day, times] of Object.entries(schedule)) {
+    if (!Array.isArray(times)) continue;
+    const openings = times.filter(label => {
+      if (typeof label !== 'string') return false;
+      const start = startOf(label);
+      return Date.parse(day + 'T' + start + ':00+09:00') > Date.now() && !blocked.has(day + ' ' + start);
+    });
+    if (openings.length) available[day] = openings;
+  }
+  return reply(available);
+}
+
+async function submitReservation(request) {
+  if (request.headers.get('Origin') !== new URL(formPage).origin) {
+    return reply({ error: 'invalid_origin' }, 403);
+  }
+  if (!(request.headers.get('Content-Type') || '').startsWith('multipart/form-data;')) {
+    return reply({ error: 'invalid_form' }, 400);
+  }
+  if (Number(request.headers.get('Content-Length')) > 32000) {
+    return reply({ error: 'invalid_form' }, 413);
+  }
+  const form = await request.formData();
+  const fields = new FormData();
+  for (const name of permittedFields) {
+    const value = form.get(name);
+    if (value === null) continue;
+    if (typeof value !== 'string' || value.length > 4000) {
+      return reply({ error: 'invalid_form' }, 400);
+    }
+    fields.set(name, value);
+  }
+  const day = fields.get('予約日') || '';
+  const slot = fields.get('予約時間') || '';
+  const start = startOf(slot);
+  const attempt = form.get('_reservation_attempt');
+  const name = fields.get('お名前')?.trim();
+  const email = fields.get('メールアドレス')?.trim();
+  if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !fields.get('個人情報同意') ||
+      !fields.get('マンジャロ使用経験') || !/^GE-[A-Z0-9-]{5,64}$/.test(fields.get('受付番号') || '') ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(attempt || '')) {
+    return reply({ error: 'invalid_form' }, 400);
+  }
+
+  const schedule = await publishedSlots();
+  if (!Array.isArray(schedule[day]) ||
+      !schedule[day].some(label => typeof label === 'string' && label.replace(/^(\d):/, '0$1:') === slot) ||
+      !(Date.parse(day + 'T' + start + ':00+09:00') > Date.now())) {
+    return reply({ error: 'slot_unavailable' }, 409);
+  }
+
+  const claim = { day, start, attempt };
+  const locked = await stateRequest({ ...claim, action: 'claim' });
+  if (locked.status === 200) return reply({ status: 'accepted' });
+  if (locked.status === 409) return reply(await locked.json(), 409);
+  if (locked.status !== 201) throw new Error('slot_lock_failed');
+
+  // Only the clinic's existing notification service receives patient details.
+  fields.set('予約日時', day + ' ' + slot);
+  let notification;
+  try {
+    notification = await fetch(notificationUrl, {
+      method: 'POST', body: fields, redirect: 'error',
+      headers: { Accept: 'application/json', Referer: formPage },
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    return reply({ error: 'reservation_pending' }, 409);
+  }
+
+  if (notification.ok) {
+    // Keep the slot closed even if the acknowledgement cannot be recorded.
+    await stateRequest({ ...claim, action: 'accept' }).catch(() => {});
+    return reply({ status: 'accepted' });
+  }
+
+  if ([400, 401, 403, 404, 422, 429].includes(notification.status)) {
+    await stateRequest({ ...claim, action: 'release' }).catch(() => {});
+    return reply({ error: 'notification_rejected' }, 502);
+  }
+  return reply({ error: 'reservation_pending' }, 409);
+}
+
+export default {
+  async fetch(request) {
+    if (!process.env.RESERVATION_STATE_ORIGIN || !process.env.RESERVATION_STATE_TOKEN) {
+      return reply({ error: 'reservation_service_unconfigured' }, 503);
+    }
+    try {
+      if (request.method === 'GET') return await availableAppointments();
+      if (request.method === 'POST') return await submitReservation(request);
+      return reply({ error: 'method_not_allowed' }, 405);
+    } catch {
+      return reply({ error: 'reservation_service_unavailable' }, 503);
+    }
+  },
+};
