@@ -9,14 +9,24 @@ export default {
     } catch {}
     if (!available) return Response.json({ available, connected: false }, { headers: { 'Cache-Control': 'no-store' } });
     let connected = false;
+    let stateStatus = null;
+    let stateResponse = null;
     try {
       const state = await fetch('https://ge-ginza-reservation-api.tsuzaka-kens-9295.chatgpt.site/claims', {
-        cache: 'no-store', redirect: 'error',
+        cache: 'no-store', redirect: 'manual',
         headers: { Authorization: 'Bearer ' + candidate },
         signal: AbortSignal.timeout(12000),
       });
-      connected = state.ok && Array.isArray(await state.json());
+      stateStatus = state.status;
+      const body = await state.json().catch(() => null);
+      connected = state.ok && Array.isArray(body);
+      if (!connected) {
+        const marker = body?.error || body?.error_name;
+        stateResponse = typeof marker === 'string' && /^[a-z_]{1,50}$/.test(marker)
+          ? marker
+          : (state.headers.get('content-type') || '').includes('text/html') ? 'html' : null;
+      }
     } catch {}
-    return Response.json({ available, connected }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ available, connected, stateStatus, stateResponse }, { headers: { 'Cache-Control': 'no-store' } });
   },
 };
