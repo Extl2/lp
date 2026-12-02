@@ -1,6 +1,6 @@
 const expected = 'owner:extl2s-projects:project:lp:environment:production';
 export default {
-  fetch(request) {
+  async fetch(request) {
     const candidate = process.env.VERCEL_OIDC_TOKEN || request.headers.get('x-vercel-oidc-token');
     let available = false;
     try {
