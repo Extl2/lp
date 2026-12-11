@@ -29,6 +29,9 @@
     .booking-lead{margin-top:12px}
     .campaign-box ul{margin:0 0 7px;padding-left:1.4em;font-size:13px;line-height:1.7}
     @media(max-width:380px){.reservation-price-table th,.reservation-price-table td{padding-inline:4px;font-size:12px}}
+    .patient-measurements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .patient-measurements label{display:block;margin-bottom:4px}
+    @media(max-width:420px){.patient-measurements{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -85,6 +88,20 @@
 <div id="selectedSlotText" class="selected" role="status" aria-live="polite"></div><input type="hidden" id="reservationDate" name="予約日"><input type="hidden" id="selectedTime" name="予約時間"><input type="hidden" id="selectedDatetimeLabel" name="予約日時"><input type="hidden" id="reservationId" name="受付番号"></div>
       <fieldset id="mounjaroExperience"><legend class="required">チルゼパチド（ゼップバウンド・マンジャロ）の使用経験</legend><div class="radio-row"><label class="radio"><input type="radio" name="マンジャロ使用経験" value="なし" required>なし</label><label class="radio"><input type="radio" name="マンジャロ使用経験" value="あり" required>あり</label></div></fieldset>
       <div><label class="required" for="reservationName">お名前</label><input id="reservationName" name="お名前" autocomplete="name" required></div>
+      <div class="patient-measurements">
+        <div>
+          <label class="required" for="reservationAge">年齢（歳）</label>
+          <input id="reservationAge" name="年齢" type="number" inputmode="numeric" min="1" step="1" required>
+        </div>
+        <div>
+          <label class="required" for="reservationHeight">身長（cm）</label>
+          <input id="reservationHeight" name="身長" type="number" inputmode="decimal" min="0.1" step="any" required>
+        </div>
+        <div>
+          <label class="required" for="reservationWeight">体重（kg）</label>
+          <input id="reservationWeight" name="体重" type="number" inputmode="decimal" min="0.1" step="any" required>
+        </div>
+      </div>
       <div><label class="required" for="reservationEmail">メールアドレス</label><input id="reservationEmail" name="メールアドレス" type="email" autocomplete="email" inputmode="email" placeholder="診察URLを受け取るメールアドレス" required></div>
       <div><label for="reservationQuestion">ご質問・ご相談<span class="optional">任意</span></label><textarea id="reservationQuestion" name="ご質問・ご相談" placeholder="使用した薬剤名や用量、副作用、料金など、気になることをご記入ください。"></textarea><div class="help">ご記入いただいた内容は、オンライン診察時に医師が確認します。</div></div>
       <label class="check"><input type="checkbox" name="個人情報同意" required><span>個人情報の取扱いに同意のうえ送信します。</span></label>
