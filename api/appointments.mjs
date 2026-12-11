@@ -4,6 +4,7 @@ const notificationUrl = 'https://formspree.io/f/mgonvroj';
 const formPage = 'https://ge-ginza.clinic/reservation';
 const legacyOrigin = 'https://extl2.github.io';
 const legacyNext = legacyOrigin + '/mounjaro_flow/questionnaire.html';
+const measurementFields = ['年齢', '身長', '体重'];
 const permittedFields = [
   '予約日', '予約時間', '受付番号', 'マンジャロ使用経験', 'お名前',
   'メールアドレス', '個人情報同意', 'ご質問・ご相談',
@@ -117,12 +118,19 @@ async function submitReservation(request, stateRequest) {
   }
   const form = await request.formData();
   const fields = new FormData();
-  const fieldNames = legacy ? [...permittedFields, '電話番号'] : permittedFields;
+  const fieldNames = legacy ? [...permittedFields, '電話番号'] : [...permittedFields, ...measurementFields];
   for (const name of fieldNames) {
     const value = form.get(name);
     if (value === null) continue;
     if (typeof value !== 'string' || value.length > 4000) {
       return reply({ error: 'invalid_form' }, 400);
+    }
+    if (measurementFields.includes(name)) {
+      const number = Number(value);
+      const valid = name === '年齢'
+        ? Number.isSafeInteger(number) && number >= 1
+        : Number.isFinite(number) && number >= 0.1;
+      if (!valid) return reply({ error: 'invalid_form' }, 400);
     }
     fields.set(name, value);
   }
