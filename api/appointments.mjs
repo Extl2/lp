@@ -134,6 +134,12 @@ async function submitReservation(request, stateRequest) {
     }
     fields.set(name, value);
   }
+  const heightMeters = Number(fields.get('身長')) / 100;
+  const weightKg = Number(fields.get('体重'));
+  if (heightMeters > 0 && weightKg > 0) {
+    const bmi = weightKg / (heightMeters ** 2);
+    if (bmi < 1e21) fields.set('BMI', bmi.toFixed(1));
+  }
   const day = fields.get('予約日') || '';
   const slot = fields.get('予約時間') || '';
   const start = startOf(slot);
