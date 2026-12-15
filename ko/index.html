@@ -92,6 +92,12 @@
     .fees-table thead { background: var(--mist); }
     .fees-table tr > :last-child { text-align: right; white-space: nowrap; }
     .fees-table td { font-variant-numeric: tabular-nums; }
+    .fees-table caption { padding: .4rem 0; font-weight: 700; text-align: left; }
+    .fees-table th, .fees-table td { text-align: right; }
+    .fees-table tr > :first-child { text-align: left; white-space: nowrap; }
+    @media (max-width: 480px) {
+      .fees-table th, .fees-table td { padding: .5rem .25rem; font-size: .875rem; }
+    }
     .online-note { margin-top: .85rem; color: var(--muted); }
     .booking { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 2.75rem; }
     .booking p { margin-top: .7rem; color: var(--muted); }
@@ -130,7 +136,7 @@
         <div class="actions">
           <a class="button primary" href="/ko/reservation/">대면 진료 예약 신청</a>
           <a class="button" href="#online">온라인 진료·숙소 배송 안내</a>
-          <a class="button" href="#fees">마운자로 진료비</a>
+          <a class="button" href="#fees">마운자로·젭바운드 요금</a>
         </div>
       </div>
       <section class="location" id="location" aria-labelledby="location-title">
@@ -168,25 +174,39 @@
       <p class="online-note">배송 가능 여부는 숙소의 수령 조건과 체류 일정에 따라 달라집니다.</p>
     </section>
     <section class="section" id="fees" aria-labelledby="fees-title">
-      <h2 id="fees-title">마운자로 온라인 진료비（2026년 12월 3일 개정）</h2>
-      <p class="online-note">최근 여러 사정을 고려하여 <time datetime="2026-12-03">2026년 12월 3일</time>부터 마운자로 처방 요금을 개정했습니다.</p>
-      <table class="fees-table" aria-labelledby="fees-title">
+      <h2 id="fees-title">마운자로·젭바운드 온라인 진료 요금</h2>
+      <p class="online-note"><time datetime="2026-12-15">2026년 12월 15일</time> 개정. 4펜은 주 1회 투여 기준으로 4주분입니다.</p>
+      <table class="fees-table">
+        <caption>마운자로 (Mounjaro) 용량·수량별 요금 (일본 엔)</caption>
         <thead>
-          <tr><th scope="col">용량</th><th scope="col">4펜(4회분) 요금</th></tr>
+          <tr><th scope="col">수량</th><th scope="col">2.5&nbsp;mg</th><th scope="col">5&nbsp;mg</th><th scope="col">7.5&nbsp;mg</th><th scope="col">10&nbsp;mg</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">2.5 mg</th><td>9,878엔</td></tr>
-          <tr><th scope="row">5 mg</th><td>17,980엔</td></tr>
-          <tr><th scope="row">7.5 mg</th><td>25,080엔</td></tr>
-          <tr><th scope="row">10 mg</th><td>31,790엔</td></tr>
+          <tr><th scope="row">2펜</th><td>8,500</td><td>14,200</td><td>17,500</td><td>23,500</td></tr>
+          <tr><th scope="row">4펜</th><td>12,500</td><td>22,400</td><td>31,800</td><td>38,200</td></tr>
+          <tr><th scope="row">8펜</th><td>24,000</td><td>41,900</td><td>61,600</td><td>73,340</td></tr>
+          <tr><th scope="row">12펜</th><td>35,500</td><td>61,600</td><td>91,600</td><td>108,100</td></tr>
+          <tr><th scope="row">16펜</th><td>47,250</td><td>80,800</td><td>121,160</td><td>143,250</td></tr>
+        </tbody>
+      </table>
+      <table class="fees-table">
+        <caption>젭바운드 (Zepbound) 용량·수량별 요금 (일본 엔)</caption>
+        <thead>
+          <tr><th scope="col">수량</th><th scope="col">2.5&nbsp;mg</th><th scope="col">5&nbsp;mg</th><th scope="col">7.5&nbsp;mg</th><th scope="col">10&nbsp;mg</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">2펜</th><td>11,000</td><td>19,200</td><td>24,800</td><td>28,900</td></tr>
+          <tr><th scope="row">4펜</th><td>17,980</td><td>32,500</td><td>42,600</td><td>49,980</td></tr>
+          <tr><th scope="row">8펜</th><td>35,800</td><td>62,680</td><td>84,800</td><td>99,500</td></tr>
+          <tr><th scope="row">12펜</th><td>53,150</td><td>93,100</td><td>125,900</td><td>147,700</td></tr>
+          <tr><th scope="row">16펜</th><td>70,800</td><td>123,900</td><td>167,600</td><td>196,700</td></tr>
         </tbody>
       </table>
       <p class="online-note">세금 포함 · 일본 국내 배송비 무료 · 진찰료 무료</p>
       <p class="online-note">일본 공적 건강보험이 적용되지 않는 비급여 진료입니다. 처방 여부와 용량은 진료 후 의사가 결정합니다.</p>
       <div class="actions">
-        <a class="button" href="https://extl2.github.io/mounjaro_flow/ryoukinhyou.html" hreflang="ja">마운자로 요금표 보기（일본어）</a>
+        <a class="button" href="https://extl2.github.io/mounjaro_flow/ryoukinhyou.html" hreflang="ja">마운자로·젭바운드 요금표 보기（일본어）</a>
       </div>
-      <p class="online-note">1회 처방에 대한 마운자로 약제비 결제액이 45,000엔(세금 포함) 이상인 경우 <a href="https://full-eternity.com" hreflang="ja">FULL ETERNITY</a> 세럼(25mL) 1병을 드립니다.</p>
       <p class="online-note">마운자로(티르제파타이드)는 일본에서 제2형 당뇨병 치료제로 승인되었으며, 체중 감량 목적으로 사용하면 승인 범위를 벗어납니다. 당원은 일본 내 의약품 도매업체를 통해 공급받습니다. 일본에서는 같은 성분의 젭바운드가 일정 기준을 충족하는 비만증 치료에 승인되어 있습니다.</p>
       <p class="online-note">주요 부작용으로 메스꺼움, 구토, 설사, 변비 등이 있으며 저혈당이나 급성 췌장염 등 중대한 부작용도 발생할 수 있습니다. 승인 범위를 벗어난 사용으로 인한 피해는 일본의 의약품 부작용 피해 구제 제도의 대상에서 제외될 수 있습니다. <a href="https://www.pmda.go.jp/files/000283397.pdf" hreflang="ja">일본 의약품의료기기종합기구(PMDA)의 안전성 안내（일본어）</a></p>
     </section>
