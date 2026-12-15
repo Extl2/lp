@@ -5,7 +5,9 @@ const formPage = 'https://ge-ginza.clinic/reservation';
 const legacyOrigin = 'https://extl2.github.io';
 const legacyNext = legacyOrigin + '/mounjaro_flow/questionnaire.html';
 const measurementFields = ['年齢', '身長', '体重'];
+const locationField = '診察当日の滞在場所';
 const permittedFields = [
+  locationField,
   '予約日', '予約時間', '受付番号', 'マンジャロ使用経験', 'お名前',
   'メールアドレス', '個人情報同意', 'ご質問・ご相談',
 ];
@@ -117,6 +119,10 @@ async function submitReservation(request, stateRequest) {
     return reply({ error: 'invalid_form' }, 413);
   }
   const form = await request.formData();
+  const locations = form.getAll(locationField);
+  if (locations.length !== 1 || locations[0] !== '日本国内') {
+    return reply({ error: 'domestic_location_required' }, 422);
+  }
   const fields = new FormData();
   const fieldNames = legacy ? [...permittedFields, '電話番号'] : [...permittedFields, ...measurementFields];
   for (const name of fieldNames) {

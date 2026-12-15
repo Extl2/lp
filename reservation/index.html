@@ -44,6 +44,7 @@
       <p>当院の自由診療では、<strong>チルゼパチド（ゼップバウンド・マンジャロ）</strong>についてオンラインで医師にご相談いただけます。</p>
       <p>初めての方や、治療を受けるか迷っている方もご予約いただけます。処方の可否や薬剤・用量は診察で医師が判断します。</p>
       <p class="intro-note stock-notice">マンジャロは現在、入荷時期が未定のため、処方のご希望に添えない場合がございます。あらかじめご了承ください。</p>
+      <p class="intro-note">当院のオンライン診療は、診察当日に日本国内に滞在している方が対象です。</p>
     </div>
     <section class="price-summary" aria-labelledby="priceHeading">
       <h3 id="priceHeading">4週間分（4本）の処方料金</h3>
@@ -74,6 +75,7 @@
     </section>
     <p class="lead booking-lead">料金をご確認のうえ、空いている日時を選び、お名前とメールアドレスをご入力ください。</p>
     <form id="reservationForm" action="/api/appointments" method="post">
+      <label class="check required"><input type="checkbox" name="診察当日の滞在場所" value="日本国内" required><span>診察当日の診察時に、日本国内に滞在します。</span></label>
       <div class="slot-box"><label class="required slot-heading">予約日時を選ぶ</label>
 <p class="slot-hint">予約・診察・キャンセル無料。相談だけでもご予約いただけます。</p>
 <div id="loadingMessage" class="loading" role="status" aria-live="polite">空き日時を読み込み中です…</div>
@@ -174,6 +176,13 @@ if(reservationAttempt?.slot!==slotKey){
 const formData=new FormData(form);
 formData.set('_reservation_attempt',reservationAttempt.id);
 const response=await fetch(FORM_ENDPOINT,{method:'POST',body:formData,headers:{Accept:'application/json'}});
+if(response.status===422){
+  setMessage('オンライン診療のご予約には、診察当日の日本国内滞在の確認が必要です。');
+  submissionInFlight=false;
+  submitButton.textContent='予約を確定する';
+  submitButton.disabled=!selectedTime.value;
+  return;
+}
 if(response.status===409){
   const result=await response.json();
   if(result.error==='reservation_pending'){
