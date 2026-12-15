@@ -44,20 +44,19 @@
       <p>当院の自由診療では、<strong>チルゼパチド（ゼップバウンド・マンジャロ）</strong>についてオンラインで医師にご相談いただけます。</p>
       <p>初めての方や、治療を受けるか迷っている方もご予約いただけます。処方の可否や薬剤・用量は診察で医師が判断します。</p>
       <p class="intro-note stock-notice">マンジャロは現在、入荷時期が未定のため、処方のご希望に添えない場合がございます。あらかじめご了承ください。</p>
-      <p class="intro-note">当院のオンライン診療は、診察当日に日本国内に滞在している方が対象です。</p>
     </div>
     <section class="price-summary" aria-labelledby="priceHeading">
       <h3 id="priceHeading">4週間分（4本）の処方料金</h3>
-      <p class="price-caption">2026年12月12日改訂。薬剤代・消費税・クール便送料込み。</p>
+      <p class="price-caption">マンジャロは2026年12月15日改訂。薬剤代・消費税・クール便送料込み。</p>
       <table class="reservation-price-table" aria-labelledby="priceHeading">
         <thead>
           <tr><th scope="col">用量</th><th scope="col">ゼップバウンド</th><th scope="col">マンジャロ</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">2.5mg</th><td>17,980円</td><td>11,800円</td></tr>
-          <tr><th scope="row">5mg</th><td>32,500円</td><td>18,900円</td></tr>
-          <tr><th scope="row">7.5mg</th><td>42,600円</td><td>28,100円</td></tr>
-          <tr><th scope="row">10mg</th><td>49,980円</td><td>37,400円</td></tr>
+          <tr><th scope="row">2.5mg</th><td>17,980円</td><td>12,500円</td></tr>
+          <tr><th scope="row">5mg</th><td>32,500円</td><td>22,400円</td></tr>
+          <tr><th scope="row">7.5mg</th><td>42,600円</td><td>31,800円</td></tr>
+          <tr><th scope="row">10mg</th><td>49,980円</td><td>38,200円</td></tr>
         </tbody>
       </table>
       <p class="price-terms"><strong>診察料・予約料・キャンセル料は無料です。</strong><br>処方に至らない場合や、購入を見送る場合も診察料はかかりません。</p>
@@ -66,16 +65,11 @@
     </section>
     <section class="campaign-box" aria-labelledby="campaignHeading">
       <h3 id="campaignHeading">FULL ETERNITYの進呈</h3>
-      <p>対象のお支払い額に応じて、美容液「<a href="https://full-eternity.com" target="_blank" rel="noopener">FULL ETERNITY</a> 25mL」を進呈します。</p>
-      <ul>
-        <li>ゼップバウンドは <strong>税込100,000円ごとに1本</strong></li>
-        <li>マンジャロは <strong>税込50,000円ごとに1本</strong></li>
-      </ul>
+      <p>ゼップバウンドのお支払い額<strong>税込100,000円ごとに</strong>、美容液「<a href="https://full-eternity.com" target="_blank" rel="noopener">FULL ETERNITY</a> 25mL」を1本進呈します。</p>
       <p class="campaign-note">診察の結果、医師が適切と判断した処方のお支払いが対象です。</p>
     </section>
     <p class="lead booking-lead">料金をご確認のうえ、空いている日時を選び、お名前とメールアドレスをご入力ください。</p>
     <form id="reservationForm" action="/api/appointments" method="post">
-      <label class="check required"><input type="checkbox" name="診察当日の滞在場所" value="日本国内" required><span>診察当日の診察時に、日本国内に滞在します。</span></label>
       <div class="slot-box"><label class="required slot-heading">予約日時を選ぶ</label>
 <p class="slot-hint">予約・診察・キャンセル無料。相談だけでもご予約いただけます。</p>
 <div id="loadingMessage" class="loading" role="status" aria-live="polite">空き日時を読み込み中です…</div>
@@ -176,13 +170,6 @@ if(reservationAttempt?.slot!==slotKey){
 const formData=new FormData(form);
 formData.set('_reservation_attempt',reservationAttempt.id);
 const response=await fetch(FORM_ENDPOINT,{method:'POST',body:formData,headers:{Accept:'application/json'}});
-if(response.status===422){
-  setMessage('オンライン診療のご予約には、診察当日の日本国内滞在の確認が必要です。');
-  submissionInFlight=false;
-  submitButton.textContent='予約を確定する';
-  submitButton.disabled=!selectedTime.value;
-  return;
-}
 if(response.status===409){
   const result=await response.json();
   if(result.error==='reservation_pending'){
