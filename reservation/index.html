@@ -33,6 +33,10 @@
     .patient-measurements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .patient-measurements label{display:block;margin-bottom:4px}
     @media(max-width:420px){.patient-measurements{grid-template-columns:1fr}}
+  .holiday-line { margin: .85rem 0; padding: .85rem 1rem; border: 1px solid #c5e9d2; border-radius: .75rem; background: #f2faf5; }
+  .holiday-line-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: .45rem; padding: .45rem .85rem; border-radius: .5rem; background: #08763a; color: #fff; font-weight: 700; text-align: center; }
+  .holiday-line-button:hover { background: #075f32; }
+  .holiday-line-button:focus-visible { outline: 3px solid #08763a; outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -40,6 +44,12 @@
   <header class="hero"><span class="badge">メディカルダイエットオンライン外来</span><h1>ご予約フォーム<span class="clinic">グランエタニティ銀座クリニック</span></h1></header>
   <nav class="progress"><div id="progress1" class="step active">1. 予約</div><div id="progress2" class="step">2. 診察案内</div></nav>
   <section id="reservationPanel"><div class="card"><h2>オンライン診療のご予約</h2>
+    <p class="holiday-line" lang="ko">
+      <strong>연말연시 대면 진료</strong><br>
+      <time datetime="2026-12-30">2026년 12월 30일(수)</time> · <time datetime="2027-01-10">2027년 1월 10일(일)</time><br>
+      두 날짜 모두 오전 9시~오후 6시 (일본 시간)<br>
+      <a class="holiday-line-button" href="https://lin.ee/nSBG5aT">LINE으로 대면 진료 예약 문의</a>
+    </p>
     <div class="intro-box booking-intro">
       <h3>メディカルダイエットをオンラインで相談</h3>
       <p>当院の自由診療では、<strong>チルゼパチド（ゼップバウンド・マンジャロ）</strong>についてオンラインで医師にご相談いただけます。</p>
