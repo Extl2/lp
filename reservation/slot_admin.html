@@ -187,6 +187,18 @@
           <h2>GitHub接続設定</h2>
           <form class="api-box" id="githubConnectionForm">
             <div class="field">
+              <label for="githubToken">Fine-grained Personal Access Token</label>
+              <input id="githubToken" type="password" placeholder="GitHubトークンを貼付" autocomplete="off" />
+              <div class="help">公開枠はページを開くと表示されます。編集内容の保存には Contents の Read and write 権限を持つトークンが必要です。</div>
+            </div>
+            <div class="link-row">
+              <button id="loadFromGithubBtn" class="btn-ghost" type="submit">GitHubから読み込む</button>
+              <button id="saveToGithubBtn" class="btn" type="button" disabled>GitHubへ保存する</button>
+            </div>
+            <div id="githubStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+            <details style="margin-top:14px">
+              <summary>GitHubの接続先</summary>
+            <div class="field">
               <label for="repoOwner">GitHubユーザー名</label>
               <input id="repoOwner" type="text" value="Extl2" placeholder="例）Extl2" />
             </div>
@@ -203,16 +215,7 @@
               <input id="filePath" type="text" value="available_slots.json" />
               <div class="help">現在の患者さん用予約フォームの公開枠は <span class="mono">Extl2/line-reservation-page</span> の <span class="mono">available_slots.json</span> にあります。</div>
             </div>
-            <div class="field">
-              <label for="githubToken">Fine-grained Personal Access Token</label>
-              <input id="githubToken" type="password" placeholder="GitHubトークンを貼付" autocomplete="off" />
-              <div class="help">対象リポジトリに Contents の Read and write 権限を付けたトークンを貼り付け、「GitHubから読み込む」を押してください。トークンは保存されません。</div>
-            </div>
-            <div class="link-row">
-              <button id="loadFromGithubBtn" class="btn-ghost" type="submit">GitHubから読み込む</button>
-              <button id="saveToGithubBtn" class="btn" type="button">GitHubへ保存する</button>
-            </div>
-            <div id="githubStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+            </details>
           </form>
         </div>
 
@@ -322,6 +325,13 @@
     const sortBtn = document.getElementById('sortBtn');
 
     let slots = {};
+    let loadedSchedule = null;
+    const publicScheduleUrl = 'https://extl2.github.io/line-reservation-page/available_slots.json';
+
+    function updateSaveButton() {
+      saveToGithubBtn.disabled = loadFromGithubBtn.disabled ||
+        !loadedSchedule || !githubToken.value.trim();
+    }
 
     function todayString() {
       const d = new Date();
@@ -369,7 +379,12 @@
     }
 
     [repoOwner, repoName, branchName, filePath].forEach(el => {
-      el.addEventListener('input', saveSettings);
+      el.addEventListener('input', () => {
+        saveSettings();
+        loadedSchedule = null;
+        updateSaveButton();
+        showGithubStatus('接続先を変更しました。GitHubから読み込み直してください。', 'pending');
+      });
     });
 
     function showStatus(message, type = 'ok') {
@@ -513,7 +528,7 @@
     function renderList() {
       const dates = Object.keys(slots).sort();
       if (dates.length === 0) {
-        slotListWrap.innerHTML = '<div class="empty">まだ予約枠がありません。左側から日付と時間を追加してください。</div>';
+        slotListWrap.innerHTML = '<div class="empty">表示できる枠がありません。左側に読み込み結果が表示されます。</div>';
         return;
       }
       slotListWrap.innerHTML = '';
@@ -547,7 +562,9 @@
           .forEach(label => {
             const chip = document.createElement('div');
             chip.className = 'slot-chip';
-            chip.innerHTML = `<span>${label}</span>`;
+            const time = document.createElement('span');
+            time.textContent = label;
+            chip.appendChild(time);
             const del = document.createElement('button');
             del.type = 'button';
             del.className = 'chip-del';
@@ -593,7 +610,7 @@
         showGithubStatus(error.message, 'err');
       } finally {
         loadFromGithubBtn.disabled = false;
-        saveToGithubBtn.disabled = false;
+        updateSaveButton();
       }
     }
 
@@ -663,15 +680,59 @@
       return `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
     }
 
+    function parseSchedule(content) {
+      const schedule = JSON.parse(content);
+      if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule) ||
+          !Object.values(schedule).every(times => Array.isArray(times) &&
+            times.every(time => typeof time === 'string'))) {
+        throw new Error('予約枠JSONの形式が正しくありません。');
+      }
+      return schedule;
+    }
+
+    function applyLoadedSchedule(schedule, target) {
+      slots = schedule;
+      loadedSchedule = { target, snapshot: JSON.stringify(schedule) };
+      renderAll();
+    }
+
     function loadFromGithub() {
       return runGithubAction('GitHubから予約枠を読み込み中…', async () => {
+        loadedSchedule = null;
         const { owner, repo, branch, path } = getRepoConfig();
         const url = contentsUrl(owner, repo, path);
-        const data = await githubRequest(`${url}?ref=${encodeURIComponent(branch)}`, { method: 'GET' });
-        const content = atob(data.content.replace(/\n/g, ''));
-        slots = JSON.parse(content);
-        renderAll();
-        showGithubStatus('GitHubから予約枠を読み込みました。', 'ok');
+        const target = `${url}?ref=${encodeURIComponent(branch)}`;
+        const usePublicFile = !githubToken.value.trim() &&
+          owner.toLowerCase() === 'extl2' && repo.toLowerCase() === 'line-reservation-page' &&
+          branch === 'main' && path === 'available_slots.json';
+        const pendingDraft = exportArea.value;
+        let content;
+        if (usePublicFile) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 15000);
+          try {
+            const response = await fetch(publicScheduleUrl, {
+              cache: 'no-store', credentials: 'omit', signal: controller.signal
+            });
+            if (!response.ok) throw new Error();
+            content = await response.text();
+          } catch {
+            throw new Error('公開予約枠を読み込めませんでした。「GitHubから読み込む」で再試行してください。');
+          } finally {
+            clearTimeout(timer);
+          }
+        } else {
+          const data = await githubRequest(target, { method: 'GET' });
+          content = atob(data.content.replace(/\n/g, ''));
+        }
+        const schedule = parseSchedule(content);
+        if (pendingDraft !== exportArea.value) {
+          throw new Error('読み込み中に編集がありました。内容を確認してから読み込み直してください。');
+        }
+        applyLoadedSchedule(schedule, target);
+        const count = Object.values(schedule).reduce((total, times) => total + times.length, 0);
+        const source = usePublicFile ? '公開ファイル' : 'GitHub';
+        showGithubStatus(`${source}から読み込みました（${count}枠）。`, 'ok');
       });
     }
 
@@ -680,10 +741,26 @@
         const { owner, repo, branch, path } = getRepoConfig();
         const content = exportArea.value.trim();
         if (!content) throw new Error('保存するJSONが空です。');
-        const updatedSlots = JSON.parse(content);
+        const updatedSlots = parseSchedule(content);
 
         const url = contentsUrl(owner, repo, path);
-        const current = await githubRequest(`${url}?ref=${encodeURIComponent(branch)}`, { method: 'GET' });
+        const target = `${url}?ref=${encodeURIComponent(branch)}`;
+        if (loadedSchedule?.target !== target) {
+          throw new Error('保存する前に、現在の予約枠を読み込んでください。');
+        }
+        const snapshot = loadedSchedule.snapshot;
+        if (Object.values(updatedSlots).every(times => times.length === 0) &&
+            Object.values(JSON.parse(snapshot)).some(times => times.length > 0) &&
+            !confirm('患者さんに公開しているすべての予約枠を閉じますか？')) {
+          showGithubStatus('保存を取り消しました。', 'pending');
+          return;
+        }
+        const current = await githubRequest(target, { method: 'GET' });
+        const currentSchedule = parseSchedule(atob(current.content.replace(/\n/g, '')));
+        if (JSON.stringify(currentSchedule) !== snapshot) {
+          loadedSchedule = null;
+          throw new Error('公開枠が別の操作で変更されました。最新の枠を読み込み直してから編集してください。');
+        }
         const body = {
           message: 'Update available_slots.json from admin page',
           content: btoa(unescape(encodeURIComponent(content))),
@@ -697,8 +774,7 @@
           body: JSON.stringify(body)
         });
 
-        slots = updatedSlots;
-        renderAll();
+        applyLoadedSchedule(updatedSlots, target);
         showGithubStatus('GitHubへ保存しました。予約フォームへの反映には時間がかかる場合があります。', 'ok');
       });
     }
@@ -719,6 +795,7 @@
       loadFromGithub();
     });
     saveToGithubBtn.addEventListener('click', saveToGithub);
+    githubToken.addEventListener('input', updateSaveButton);
 
     exportArea.addEventListener('input', () => {
       try {
@@ -730,6 +807,12 @@
 
     loadSettings();
     renderAll();
+    if (repoOwner.value.toLowerCase() === 'extl2' && repoName.value.toLowerCase() === 'line-reservation-page' &&
+        branchName.value === 'main' && filePath.value === 'available_slots.json') {
+      loadFromGithub();
+    } else {
+      showGithubStatus('接続先を確認して「GitHubから読み込む」を押してください。', 'pending');
+    }
   </script>
 </body>
 </html>
