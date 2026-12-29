@@ -65,6 +65,11 @@
       box-shadow: 0 0 0 4px rgba(6, 199, 85, 0.12);
     }
     .field { margin-bottom: 14px; }
+    #token-entry { scroll-margin-top: 20px; }
+    #token-entry label { margin-bottom: 8px; font-size: 16px; }
+    #githubToken { border: 2px solid #64748b; }
+    #githubToken::placeholder { color: #475569; opacity: 1; }
+    #githubToken:focus { border-color: #08763a; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn, .btn-sub, .btn-danger, .btn-ghost {
       border: none;
@@ -186,9 +191,9 @@
         <div class="card" style="margin-bottom:16px;">
           <h2>GitHub接続設定</h2>
           <form class="api-box" id="githubConnectionForm">
-            <div class="field">
-              <label for="githubToken">Fine-grained Personal Access Token</label>
-              <input id="githubToken" type="password" placeholder="GitHubトークンを貼付" autocomplete="off" />
+            <div class="field" id="token-entry">
+              <label for="githubToken">GitHubトークン入力欄</label>
+              <input id="githubToken" type="password" placeholder="ここにトークンを貼り付け" autocomplete="off" />
               <div class="help">公開枠はページを開くと表示されます。編集内容の保存には Contents の Read and write 権限を持つトークンが必要です。</div>
             </div>
             <div class="link-row">
