@@ -169,6 +169,7 @@ async function submitReservation(request, stateRequest) {
   if (locked.status !== 201) throw new Error('slot_lock_failed');
 
   // Only the clinic's existing notification service receives patient details.
+  fields.set('email', email);
   fields.set('予約日時', day + ' ' + slot);
   if (legacy) {
     fields.set('_subject', '【初診予約】新規予約申込');
