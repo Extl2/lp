@@ -1,7 +1,6 @@
 const scheduleUrl = 'https://extl2.github.io/line-reservation-page/available_slots.json';
 const defaultStateOrigin = 'https://ge-ginza-reservation-api.tsuzaka-kens-9295.chatgpt.site';
-const notificationUrl = 'https://formspree.io/f/xbgyegek';
-const legacyNotificationUrl = 'https://formspree.io/f/mgonvroj';
+const notificationUrl = 'https://formspree.io/f/mgonvroj';
 const formPage = 'https://ge-ginza.clinic/reservation';
 const legacyOrigin = 'https://extl2.github.io';
 const legacyNext = legacyOrigin + '/mounjaro_flow/questionnaire.html';
@@ -174,13 +173,10 @@ async function submitReservation(request, stateRequest) {
   if (legacy) {
     fields.set('_subject', '【初診予約】新規予約申込');
     fields.set('_next', legacyNext);
-  } else {
-    fields.set('email', email);
-    fields.set('subject', 'New submission from A New Form');
   }
   let notification;
   try {
-    notification = await fetch(legacy ? legacyNotificationUrl : notificationUrl, {
+    notification = await fetch(notificationUrl, {
       method: 'POST', body: fields, redirect: 'error',
       headers: { Accept: 'application/json', Referer: formPage },
       signal: AbortSignal.timeout(10000),
